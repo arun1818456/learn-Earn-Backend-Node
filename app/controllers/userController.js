@@ -3,8 +3,9 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 export const RegisterUser = async (req, res) => {
+  console.log(">>>>>>>>RegisterUser called with body:", req.body);
     try {
-        const { name, email, password, phone, profileUrl, refferCode ,deviceToken} = req.body;
+        const { name, email, password, phone, profileUrl, referCode ,deviceToken} = req.body;
 
         // check if user already exists (by email or phone)
         const existingUser = await User.findOne({
@@ -17,10 +18,10 @@ export const RegisterUser = async (req, res) => {
         // check if refferCode exists
         // const myref = "AppUser"; // default reffer code
         // if(!refferCode) req.body.refferCode=myref;
-        if (refferCode != "APPUSER"&& refferCode) {
-            const refUser = await User.findOne({ refferCode });
+        if (referCode != "APPUSER"&& referCode) {
+            const refUser = await User.findOne({ referCode });
             if (!refUser) {
-                return res.status(400).json({ success: false, message: "Invalid refferCode" });
+                return res.status(400).json({ success: false, message: "Invalid referCode" });
             }
         }
 
@@ -34,7 +35,7 @@ export const RegisterUser = async (req, res) => {
             name,
             email,
             password: hashedPassword,
-            refferCode,
+            referCode,
             phone,
             deviceToken,
             updatedAt: Date.now(),
@@ -52,7 +53,7 @@ export const RegisterUser = async (req, res) => {
                 email: newUser.email,
                 phone: newUser.phone,
                 deviceToken: newUser.deviceToken,
-                refferCode: newUser.refferCode,
+                referCode: newUser.referCode,
                 profileUrl: newUser.profileUrl,
                 createdAt: newUser.createdAt,
                 updatedAt: newUser.updatedAt
@@ -66,6 +67,7 @@ export const RegisterUser = async (req, res) => {
 
 
 export const loginUser = async (req, res) => {
+  console.log(">>>>>>>>USER login called with body:", req.body);
   try {
     // ✅ Safe destructuring with default empty object
     const { email, password } = req.body || {};
@@ -94,6 +96,7 @@ export const loginUser = async (req, res) => {
 
     // Successful login
     res.status(200).json({
+      success: true,
       message: "Login successful",
       user: {
         id: user._id,
