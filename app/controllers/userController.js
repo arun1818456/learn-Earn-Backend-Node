@@ -56,7 +56,10 @@ export const RegisterUser = async (req, res) => {
                 referCode: newUser.referCode,
                 profileUrl: newUser.profileUrl,
                 createdAt: newUser.createdAt,
-                updatedAt: newUser.updatedAt
+                updatedAt: newUser.updatedAt,
+                balance: newUser.balance,
+                planValidity: newUser.planValidity,
+                currentId:newUser.currentId,
             }
         });
     } catch (error) {
@@ -109,6 +112,9 @@ export const loginUser = async (req, res) => {
         refferCode: user.refferCode,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
+        balance:user.balance,
+        planValidity:user.planValidity,
+        currentId:user.currentId,
       },
     });
   } catch (error) {
@@ -161,6 +167,9 @@ export const updateUser = async (req, res) => {
         refferCode: updatedUser.refferCode,
         createdAt: updatedUser.createdAt,
         updatedAt: updatedUser.updatedAt,
+         balance:updatedUser.balance,
+        planValidity:updatedUser.planValidity,
+        currentId:updatedUser.currentId,
       },
     });
   } catch (error) {

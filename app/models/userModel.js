@@ -30,6 +30,18 @@ const userSchema = new mongoose.Schema({
     profileUrl: {
         type: String,
     },
+    balance: {
+        type: String,
+        default: "0",
+    },
+    currentId: {
+        type: String,
+        default: "red",
+    },
+    planValidity: {
+        type: Date,
+        default: null,
+    },
     createdAt: {
         type: Date,
         default: Date.now,
