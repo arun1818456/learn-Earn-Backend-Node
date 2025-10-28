@@ -1,71 +1,72 @@
 import User from "../models/userModel.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-
+import { generateReferralCode } from "../utils/generateReferralCode.js";
 export const RegisterUser = async (req, res) => {
   console.log(">>>>>>>>RegisterUser called with body:", req.body);
-    try {
-        const { name, email, password, phone, profileUrl, referCode ,deviceToken} = req.body;
+  try {
+    const { name, email, password, phone, profileUrl, referredBy, deviceToken } = req.body;
 
-        // check if user already exists (by email or phone)
-        const existingUser = await User.findOne({
-            $or: [{ email }, { phone }]
-        });
-        if (existingUser) {
-            const conflict = existingUser.email === email ? "Email" : "Phone number";
-            return res.status(400).json({ message: `${conflict} already exists` });
-        }
-        // check if refferCode exists
-        // const myref = "AppUser"; // default reffer code
-        // if(!refferCode) req.body.refferCode=myref;
-        if (referCode != "APPUSER"&& referCode) {
-            const refUser = await User.findOne({ referCode });
-            if (!refUser) {
-                return res.status(400).json({ success: false, message: "Invalid referCode" });
-            }
-        }
-
-
-        // hash password
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
-
-        // create user
-        const newUser = new User({
-            name,
-            email,
-            password: hashedPassword,
-            referCode,
-            phone,
-            deviceToken,
-            updatedAt: Date.now(),
-            profileUrl: profileUrl || null
-        });
-
-        await newUser.save();
-
-        res.status(201).json({
-            success: true,
-            message: "User registered successfully",
-            user: {
-                id: newUser._id,
-                name: newUser.name,
-                email: newUser.email,
-                phone: newUser.phone,
-                deviceToken: newUser.deviceToken,
-                referCode: newUser.referCode,
-                profileUrl: newUser.profileUrl,
-                createdAt: newUser.createdAt,
-                updatedAt: newUser.updatedAt,
-                balance: newUser.balance,
-                planValidity: newUser.planValidity,
-                currentId:newUser.currentId,
-            }
-        });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({success: false, message: `Error registering user`, error: error.message });
+    // check if user already exists (by email or phone)
+    const existingUser = await User.findOne({
+      $or: [{ email }, { phone }]
+    });
+    if (existingUser) {
+      const conflict = existingUser.email === email ? "Email" : "Phone number";
+      return res.status(400).json({ message: `${conflict} already exists` });
     }
+    // check if refferCode exists
+    // const myref = "AppUser"; // default reffer code
+    if (referredBy != "APPUSER" && referredBy) {
+      const refUser = await User.findOne({ referredBy });
+      if (!refUser) {
+        return res.status(400).json({ success: false, message: "Invalid referCode" });
+      }
+    }
+
+
+    // hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+    const myReferralCodeGen = generateReferralCode(name);
+    // create user
+    const newUser = new User({
+      name: name,
+      email: email,
+      password: hashedPassword,
+      referredBy: referredBy,
+      myReferralCode: myReferralCodeGen,
+      phone: phone,
+      deviceToken: deviceToken,
+      updatedAt: Date.now(),
+      profileUrl: profileUrl || null
+    });
+
+    await newUser.save();
+
+    res.status(201).json({
+      success: true,
+      message: "User registered successfully",
+      user: {
+        id: newUser._id,
+        name: newUser.name,
+        email: newUser.email,
+        phone: newUser.phone,
+        deviceToken: newUser.deviceToken,
+        referredBy: newUser.referredBy,
+        myReferralCode: newUser.myReferralCode,
+        profileUrl: newUser.profileUrl,
+        createdAt: newUser.createdAt,
+        updatedAt: newUser.updatedAt,
+        balance: newUser.balance,
+        planValidity: newUser.planValidity,
+        currentId: newUser.currentId,
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: `Error registering user`, error: error.message });
+  }
 };
 
 
@@ -109,12 +110,13 @@ export const loginUser = async (req, res) => {
         phone: user.phone,
         profileUrl: user.profileUrl,
         deviceToken: user.deviceToken,
-        refferCode: user.refferCode,
+        referredBy: user.referredBy,
+        myReferralCode: user.myReferralCode,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
-        balance:user.balance,
-        planValidity:user.planValidity,
-        currentId:user.currentId,
+        balance: user.balance,
+        planValidity: user.planValidity,
+        currentId: user.currentId,
       },
     });
   } catch (error) {
@@ -167,9 +169,9 @@ export const updateUser = async (req, res) => {
         refferCode: updatedUser.refferCode,
         createdAt: updatedUser.createdAt,
         updatedAt: updatedUser.updatedAt,
-         balance:updatedUser.balance,
-        planValidity:updatedUser.planValidity,
-        currentId:updatedUser.currentId,
+        balance: updatedUser.balance,
+        planValidity: updatedUser.planValidity,
+        currentId: updatedUser.currentId,
       },
     });
   } catch (error) {

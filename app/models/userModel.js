@@ -5,7 +5,12 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: true,
     },
-    referCode: {
+    myReferralCode: {
+        type: String,
+        required: true,
+        unique: true,
+    },
+    referredBy: {
         type: String,
         required: true,
     },
