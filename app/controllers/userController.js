@@ -1,180 +1,192 @@
 import User from "../models/userModel.js";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
+import { jwtTokenGenerator } from "../utils/generateJWTtoken.js";
 import { generateReferralCode } from "../utils/generateReferralCode.js";
-export const RegisterUser = async (req, res) => {
-  console.log(">>>>>>>>RegisterUser called with body:", req.body);
-  try {
-    const { name, email, password, phone, profileUrl, referredBy, deviceToken } = req.body;
 
-    // check if user already exists (by email or phone)
-    const existingUser = await User.findOne({
-      $or: [{ email }, { phone }]
-    });
+// Helper for consistent response format
+const sendResponse = (res, status, success, message, data = null, error = null) => {
+  return res.status(status).json({ success, message, data, error });
+};
+
+// ✅ REGISTER USER
+export const RegisterUser = async (req, res) => {
+  try {
+    let { name, email, password, phone, profileUrl, referredBy, deviceToken } = req.body;
+
+    // sanitize
+    email = email?.trim()?.toLowerCase();
+    phone = phone?.trim();
+
+    if (!name || !email || !password || !phone) {
+      return sendResponse(res, 400, false, "All fields are required");
+    }
+
+    // check existing user
+    const existingUser = await User.findOne({ $or: [{ email }, { phone }] });
     if (existingUser) {
       const conflict = existingUser.email === email ? "Email" : "Phone number";
-      return res.status(400).json({ message: `${conflict} already exists` });
+      return sendResponse(res, 400, false, `${conflict} already exists`);
     }
-    // check if refferCode exists
-    // const myref = "AppUser"; // default reffer code
-    if (referredBy != "APPUSER" && referredBy) {
-      const refUser = await User.findOne({ referredBy });
+
+    // ✅ referral check
+    if (referredBy && referredBy !== "APPUSER") {
+      const refUser = await User.findOne({ myReferralCode: referredBy });
       if (!refUser) {
-        return res.status(400).json({ success: false, message: "Invalid referCode" });
+        return sendResponse(res, 400, false, "Invalid referral code");
       }
     }
 
-
-    // hash password
+    // password hash
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
+
+    // referral generation
     const myReferralCodeGen = generateReferralCode(name);
-    // create user
+
     const newUser = new User({
-      name: name,
-      email: email,
+      name,
+      email,
       password: hashedPassword,
-      referredBy: referredBy,
+      phone,
+      referredBy,
       myReferralCode: myReferralCodeGen,
-      phone: phone,
-      deviceToken: deviceToken,
+      deviceToken,
+      profileUrl: profileUrl || null,
       updatedAt: Date.now(),
-      profileUrl: profileUrl || null
     });
 
     await newUser.save();
 
-    res.status(201).json({
-      success: true,
-      message: "User registered successfully",
-      user: {
-        id: newUser._id,
-        name: newUser.name,
-        email: newUser.email,
-        phone: newUser.phone,
-        deviceToken: newUser.deviceToken,
-        referredBy: newUser.referredBy,
-        myReferralCode: newUser.myReferralCode,
-        profileUrl: newUser.profileUrl,
-        createdAt: newUser.createdAt,
-        updatedAt: newUser.updatedAt,
-        balance: newUser.balance,
-        planValidity: newUser.planValidity,
-        currentId: newUser.currentId,
-      }
-    });
+    const token = jwtTokenGenerator(newUser._id);
+
+    const userData = {
+      id: newUser._id,
+      name: newUser.name,
+      email: newUser.email,
+      phone: newUser.phone,
+      token,
+      deviceToken: newUser.deviceToken,
+      referredBy: newUser.referredBy,
+      myReferralCode: newUser.myReferralCode,
+      profileUrl: newUser.profileUrl,
+      createdAt: newUser.createdAt,
+      updatedAt: newUser.updatedAt,
+      balance: newUser.balance,
+      planValidity: newUser.planValidity,
+      currentId: newUser.currentId,
+    };
+
+    return sendResponse(res, 200, true, "User registered successfully", userData);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ success: false, message: `Error registering user`, error: error.message });
+    return sendResponse(res, 500, false, "Error registering user", null, error.message);
   }
 };
 
 
+// ✅ LOGIN USER
 export const loginUser = async (req, res) => {
-  console.log(">>>>>>>>USER login called with body:", req.body);
   try {
-    // ✅ Safe destructuring with default empty object
-    const { email, password } = req.body || {};
+    const { email, password, deviceToken } = req.body || {};
 
     if (!email || !password) {
-      return res
-        .status(400)
-        .json({ message: "Email and password are required" });
+      return sendResponse(res, 400, false, "Email and password are required");
     }
 
-    // Check if user exists
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({ message: "Invalid email or password" });
-    }
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    if (!user) return sendResponse(res, 400, false, "Invalid email or password");
 
-    // Check password
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(400).json({ message: "Invalid email or password" });
-    }
+    if (!isMatch) return sendResponse(res, 400, false, "Invalid email or password");
 
-    // Optional: create JWT token
-    const payload = { user: { id: user._id } };
-    const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "7d" });
+    user.deviceToken = deviceToken || user.deviceToken;
+    await user.save();
 
-    // Successful login
-    res.status(200).json({
-      success: true,
-      message: "Login successful",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        token: token,
-        phone: user.phone,
-        profileUrl: user.profileUrl,
-        deviceToken: user.deviceToken,
-        referredBy: user.referredBy,
-        myReferralCode: user.myReferralCode,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-        balance: user.balance,
-        planValidity: user.planValidity,
-        currentId: user.currentId,
-      },
-    });
+    const token = jwtTokenGenerator(user._id);
+
+    const userData = {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      token,
+      phone: user.phone,
+      profileUrl: user.profileUrl,
+      deviceToken: user.deviceToken,
+      referredBy: user.referredBy,
+      myReferralCode: user.myReferralCode,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      balance: user.balance,
+      planValidity: user.planValidity,
+      currentId: user.currentId,
+    };
+
+    return sendResponse(res, 200, true, "Login successful", userData);
   } catch (error) {
     console.error(error);
-    res
-      .status(500)
-      .json({ message: "Error logging in user", error: error.message });
+    return sendResponse(res, 500, false, "Error logging in user", null, error.message);
   }
 };
 
-// Logout
+// ✅ LOGOUT USER
 export const logoutUser = async (req, res) => {
   try {
     const userId = req.user.id;
     await User.findByIdAndUpdate(userId, { deviceToken: null });
-    res.status(200).json({ success: true, message: "Logout successful" });
+    return sendResponse(res, 200, true, "Logout successful");
   } catch (error) {
-    res.status(500).json({ success: false, message: "Error logging out", error: error.message });
+    return sendResponse(res, 500, false, "Error logging out", null, error.message);
   }
 };
 
-// Update
+
+// ✅ UPDATE USER
 export const updateUser = async (req, res) => {
   try {
     const userId = req.user.id;
     const { name, phone, profileUrl } = req.body || {};
 
     if (!name && !phone && !profileUrl) {
-      return res.status(400).json({ success: false, message: "At least one field is required to update" });
+      return sendResponse(res, 400, false, "At least one field is required to update");
     }
 
-    const updateData = {};
-    if (name) updateData.name = name;
-    if (phone) updateData.phone = phone;
-    if (profileUrl) updateData.profileUrl = profileUrl;
-    updateData.updatedAt = Date.now();
+    // phone duplicate check
+    if (phone) {
+      const existingUser = await User.findOne({ phone });
+      if (existingUser && existingUser._id.toString() !== userId) {
+        return sendResponse(res, 400, false, "Phone number already exists");
+      }
+    }
 
-    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true });
+    const updateData = {
+      ...(name && { name }),
+      ...(phone && { phone }),
+      ...(profileUrl && { profileUrl }),
+      updatedAt: Date.now(),
+    };
 
-    res.status(200).json({
-      success: true,
-      message: "User updated successfully",
-      user: {
-        id: updatedUser._id,
-        name: updatedUser.name,
-        email: updatedUser.email,
-        phone: updatedUser.phone,
-        profileUrl: updatedUser.profileUrl,
-        deviceToken: updatedUser.deviceToken,
-        refferCode: updatedUser.refferCode,
-        createdAt: updatedUser.createdAt,
-        updatedAt: updatedUser.updatedAt,
-        balance: updatedUser.balance,
-        planValidity: updatedUser.planValidity,
-        currentId: updatedUser.currentId,
-      },
-    });
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select("-password");
+
+
+    const userData = {
+      id: updatedUser._id,
+      name: updatedUser.name,
+      email: updatedUser.email,
+      phone: updatedUser.phone,
+      referredBy: updatedUser.referredBy,
+      myReferralCode: updatedUser.myReferralCode,
+      profileUrl: updatedUser.profileUrl,
+      deviceToken: updatedUser.deviceToken,
+      createdAt: updatedUser.createdAt,
+      updatedAt: updatedUser.updatedAt,
+      balance: updatedUser.balance,
+      planValidity: updatedUser.planValidity,
+      currentId: updatedUser.currentId,
+    };
+
+    return sendResponse(res, 200, true, "User updated successfully", userData);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Error updating user", error: error.message });
+    console.error(error);
+    return sendResponse(res, 500, false, "Error updating user", null, error.message);
   }
 };

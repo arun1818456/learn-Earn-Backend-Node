@@ -1,19 +1,48 @@
-import express from 'express';
-import dotenv from 'dotenv';
-import dbConnect from './app/config/dbconnect.js';
-import userRoutes from './app/routes/userRoutes.js';
-import verificationRoutes from './app/routes/verificationRoutes.js';
+import dotenv from "dotenv";
+dotenv.config(); // ✅ Load .env FIRST
 
+import express from "express";
+import cors from "cors";
+import mongoose from "mongoose";
+
+import dbConnect from "./app/config/dbConnect.js";
+import userRoutes from "./app/routes/userRoutes.js";
+import verificationRoutes from "./app/routes/verificationRoutes.js";
+
+// ✅ Prepare mongoose for Mongoose 7+
+mongoose.set("strictQuery", true);
+
+// Initialize app
 const app = express();
+
+// ✅ Middlewares
+app.use(cors()); // optional but recommended
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-dotenv.config();
+
+// ✅ Connect Database
 dbConnect();
-app.use(express.json());
 
-app.use('/api/verify/', verificationRoutes);
-app.use('/api/user/', userRoutes);
+// ✅ Routes
+app.use("/api/verify", verificationRoutes);
+app.use("/api/user", userRoutes);
 
-app.listen(process.env.PORT ||5000, () => {
-  console.log(`Server is running on http://localhost:${process.env.PORT}`);
+// ✅ Base route (health check)
+app.get("/", (req, res) => {
+  res.send("✅ Server is up and running...");
+});
+
+// ✅ Start Server
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server is running on http://localhost:${PORT}`);
+});
+
+// ✅ Optional: Global error handling for unhandled issues
+process.on("unhandledRejection", (err) => {
+  console.error("❌ Unhandled Rejection:", err);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("❌ Uncaught Exception:", err);
 });
