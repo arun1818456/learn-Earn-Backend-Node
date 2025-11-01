@@ -2,6 +2,8 @@ import User from "../models/userModel.js";
 import bcrypt from "bcryptjs";
 import { jwtTokenGenerator } from "../utils/generateJWTtoken.js";
 import { generateReferralCode } from "../utils/generateReferralCode.js";
+import { updateUplineTeams } from "../utils/updateUplineTeams.js";
+import Team from "../models/teamModel.js";
 
 // Helper for consistent response format
 const sendResponse = (res, status, success, message, data = null, error = null) => {
@@ -28,37 +30,60 @@ export const RegisterUser = async (req, res) => {
       return sendResponse(res, 400, false, `${conflict} already exists`);
     }
 
-    // ✅ referral check
+    // ✅ Referral check
+    let parentId = null;
     if (referredBy && referredBy !== "APPUSER") {
       const refUser = await User.findOne({ myReferralCode: referredBy });
-      if (!refUser) {
-        return sendResponse(res, 400, false, "Invalid referral code");
-      }
+      if (!refUser) return sendResponse(res, 400, false, "Invalid referral code");
+      parentId = refUser._id;
     }
 
     // password hash
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     // referral generation
     const myReferralCodeGen = generateReferralCode(name);
 
-    const newUser = new User({
+    // create user
+    const newUser = await User.create({
       name,
       email,
       password: hashedPassword,
       phone,
-      referredBy,
+      referredBy, // store referral code
       myReferralCode: myReferralCodeGen,
       deviceToken,
       profileUrl: profileUrl || null,
       updatedAt: Date.now(),
     });
 
-    await newUser.save();
+    // 1️⃣ Create team record for new user
+    await Team.create({
+      userId: newUser._id,
+      directReferrals: [],
+      totalActiveTeamCount: 0,
+      myTeamCount: 0,
+      currentLevel: 0,
+      totalTeamCount: 0,
+    });
 
+    // 2️⃣ Update upline teams recursively
+    if (parentId) {
+      await Team.findOneAndUpdate(
+        { userId: parentId },
+        {
+          $addToSet: { directReferrals: newUser._id },
+          $inc: { totalTeamCount: 1, myTeamCount: 1 },
+        },
+        { new: true }
+      );
+      await updateUplineTeams(parentId);
+    }
+
+    // JWT Token
     const token = jwtTokenGenerator(newUser._id);
 
+    // return user data
     const userData = {
       id: newUser._id,
       name: newUser.name,
@@ -82,7 +107,6 @@ export const RegisterUser = async (req, res) => {
     return sendResponse(res, 500, false, "Error registering user", null, error.message);
   }
 };
-
 
 // ✅ LOGIN USER
 export const loginUser = async (req, res) => {

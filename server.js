@@ -8,7 +8,8 @@ import mongoose from "mongoose";
 import dbConnect from "./app/config/dbConnect.js";
 import userRoutes from "./app/routes/userRoutes.js";
 import verificationRoutes from "./app/routes/verificationRoutes.js";
-
+import teamRoutes from "./app/routes/teamRoutes.js";
+import transactionRoutes from "./app/routes/transactionRoutes.js";
 // ✅ Prepare mongoose for Mongoose 7+
 mongoose.set("strictQuery", true);
 
@@ -26,6 +27,8 @@ dbConnect();
 // ✅ Routes
 app.use("/api/verify", verificationRoutes);
 app.use("/api/user", userRoutes);
+app.use("/api/team", teamRoutes);
+app.use("/api/v1/", transactionRoutes);
 
 // ✅ Base route (health check)
 app.get("/", (req, res) => {
