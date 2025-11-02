@@ -4,7 +4,7 @@ import User from "../models/userModel.js";
 export const saveTransaction = async (req, res) => {
   try {
     console.log("Saving transaction with data:", req.body);
-    const { userId, amount, type, description, paymentMethod, txnId } = req.body;
+    const { userId, amount, type,  txnId } = req.body;
 
     // 🧾 Validate
     if (!userId || !amount || !type) {
