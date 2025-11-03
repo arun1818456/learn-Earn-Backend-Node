@@ -6,7 +6,7 @@ export const getTeamDetails = async (req, res) => {
     console.log(`Fetching team details for user ID: ${id}`);
 
     const team = await Team.findOne({ userId: id })
-      .populate("directReferrals", "name email phone");
+      .populate("directReferrals", "name email phone createdAt currentId myReferralCode profileUrl balance");
 
     if (!team) {
       return res.status(404).json({ success: false, message: "Team not found" });
