@@ -43,6 +43,10 @@ const userSchema = new mongoose.Schema({
         type: String,
         default: "red",
     },
+    currentLevel: {
+        type: Number,
+        default: 0
+    },
     planValidity: {
         type: Date,
         default: null,

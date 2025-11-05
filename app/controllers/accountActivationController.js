@@ -1,5 +1,6 @@
 import Activation from "../models/activationModel.js";
 import User from "../models/userModel.js";
+import Team from "../models/teamModel.js";
 import { distributeTeamPayment } from "../utils/teamPaymetDistribution.js";
 
 
@@ -39,23 +40,34 @@ export const addAccountActivation = async (req, res) => {
       activatedAt: new Date(),
       expiresAt,
     });
-
     // 👤 Update user activation info
     await User.findByIdAndUpdate(
       userId,
       {
-        isActivated: true,
         currentId: Number(amount) === 1000 ? "green" : "orange",
         planValidity: expiresAt,
+        currentLevel: user.currentLevel === 0 ? 1 : user.currentLevel,
       },
+      { new: true }
+    );
+    const userUpline = await User.findOne({ myReferralCode: user.referredBy });
+    await Team.findOneAndUpdate(
+      { userId: userUpline._id },
+      { totalActiveTeamCount: Number(totalActiveTeamCount || 0) + 1 },
       { new: true }
     );
     await distributeTeamPayment(userId, Number(amount));
     // ✅ Response
     res.status(200).json({
       success: true,
+      data: {
+        id: userId,
+        isActivated: true,
+        currentId: Number(amount) === 1000 ? "green" : "orange",
+        planValidity: expiresAt,
+        transaction: txn,
+      },
       message: "Account activated successfully",
-      txn,
     });
   } catch (error) {
     console.error("Account activation error:", error);
