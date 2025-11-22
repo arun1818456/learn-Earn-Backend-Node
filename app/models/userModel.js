@@ -7,16 +7,13 @@ const userSchema = new mongoose.Schema({
     },
     myReferralCode: {
         type: String,
-        required: true,
         unique: true,
     },
     referredBy: {
         type: String,
-        required: true,
     },
     deviceToken: {
         type: String,
-        required: true,
     },
     email: {
         type: String,
@@ -29,15 +26,14 @@ const userSchema = new mongoose.Schema({
     },
     phone: {
         type: String,
-        required: true,
-        unique: true,
+        default: null,
     },
     profileUrl: {
         type: String,
     },
     balance: {
-        type: String,
-        default: "0",
+        type: Number,
+        default: 0,
     },
     currentId: {
         type: String,
@@ -58,6 +54,22 @@ const userSchema = new mongoose.Schema({
     updatedAt: {
         type: Date,
         default: Date.now,
+    },
+    directReferrals: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+    }],
+    totalTeamCount: {
+        type: Number,
+        default: 0
+    },
+    totalActiveTeamCount: {
+        type: Number,
+        default: 0
+    },
+    myTeamCount: {
+        type: Number,
+        default: 0
     },
 });
 

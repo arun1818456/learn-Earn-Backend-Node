@@ -2,8 +2,6 @@ import User from "../models/userModel.js";
 import bcrypt from "bcryptjs";
 import { jwtTokenGenerator } from "../utils/generateJWTtoken.js";
 import { generateReferralCode } from "../utils/generateReferralCode.js";
-import { updateUplineTeams } from "../utils/updateUplineTeams.js";
-import Team from "../models/teamModel.js";
 
 // Helper for consistent response format
 const sendResponse = (res, status, success, message, data = null, error = null) => {
@@ -13,35 +11,27 @@ const sendResponse = (res, status, success, message, data = null, error = null) 
 // ✅ REGISTER USER
 export const RegisterUser = async (req, res) => {
   try {
-    let { name, email, password, phone, profileUrl, referredBy, deviceToken } = req.body;
+    console.log("📥 Register user request received:", req.body);
+    let { name, email, password, profileUrl} = req.body;
 
     // sanitize
     email = email?.trim()?.toLowerCase();
-    phone = phone?.trim();
 
-    if (!name || !email || !password || !phone) {
+    if (!name || !email || !password ) {
       return sendResponse(res, 400, false, "All fields are required");
     }
 
     // check existing user
-    const existingUser = await User.findOne({ $or: [{ email }, { phone }] });
+    const existingUser = await User.findOne({ $or: [{ email }] });
     if (existingUser) {
-      const conflict = existingUser.email === email ? "Email" : "Phone number";
-      return sendResponse(res, 400, false, `${conflict} already exists`);
+      return sendResponse(res, 400, false, `Email already exists`);
     }
 
-    // ✅ Referral check
-    let parentId = null;
-    if (referredBy && referredBy !== "APPUSER") {
-      const refUser = await User.findOne({ myReferralCode: referredBy });
-      if (!refUser) return sendResponse(res, 400, false, "Invalid referral code");
-      parentId = refUser._id;
-    }
+   
 
     // password hash
     const hashedPassword = await bcrypt.hash(password, 10);
-
-    // referral generation
+ // Generate referral code
     const myReferralCodeGen = generateReferralCode(name);
 
     // create user
@@ -49,37 +39,13 @@ export const RegisterUser = async (req, res) => {
       name,
       email,
       password: hashedPassword,
-      phone,
-      referredBy, // store referral code
       myReferralCode: myReferralCodeGen,
-      deviceToken,
       profileUrl: profileUrl || null,
       updatedAt: Date.now(),
     });
 
-    // 1️⃣ Create team record for new user
-    await Team.create({
-      userId: newUser._id,
-      directReferrals: [],
-      totalActiveTeamCount: 0,
-      myTeamCount: 0,
-      currentLevel: 0,
-      totalTeamCount: 0,
-    });
-
-    // 2️⃣ Update upline teams recursively
-    if (parentId) {
-      await Team.findOneAndUpdate(
-        { userId: parentId },
-        {
-          $addToSet: { directReferrals: newUser._id },
-          $inc: { totalTeamCount: 1, myTeamCount: 1 },
-        },
-        { new: true }
-      );
-      await updateUplineTeams(parentId);
-    }
-
+   
+ 
     // JWT Token
     const token = jwtTokenGenerator(newUser._id);
 
@@ -88,17 +54,10 @@ export const RegisterUser = async (req, res) => {
       id: newUser._id,
       name: newUser.name,
       email: newUser.email,
-      phone: newUser.phone,
       token,
-      deviceToken: newUser.deviceToken,
-      referredBy: newUser.referredBy,
-      myReferralCode: newUser.myReferralCode,
       profileUrl: newUser.profileUrl,
       createdAt: newUser.createdAt,
       updatedAt: newUser.updatedAt,
-      balance: newUser.balance,
-      planValidity: newUser.planValidity,
-      currentId: newUser.currentId,
     };
 
     return sendResponse(res, 200, true, "User registered successfully", userData);
@@ -143,6 +102,9 @@ export const loginUser = async (req, res) => {
       balance: user.balance,
       planValidity: user.planValidity,
       currentId: user.currentId,
+      totalTeamCount: user.totalTeamCount,
+      totalActiveTeamCount: user.totalActiveTeamCount,
+      myTeamCount: user.myTeamCount,
     };
 
     return sendResponse(res, 200, true, "Login successful", userData);
@@ -212,5 +174,47 @@ export const updateUser = async (req, res) => {
   } catch (error) {
     console.error(error);
     return sendResponse(res, 500, false, "Error updating user", null, error.message);
+  }
+};
+// ✅ GOOGLE LOGIN USER
+export const googleLoginUser = async (req, res) => {
+  console.log("📥 Google login request received:", req.body);
+
+  try {
+    let { email, name, profileUrl } = req.body || {};
+
+    if (!email || !name) {
+      return sendResponse(res, 400, false, "Email and name are required");
+    }
+
+    email = email.trim().toLowerCase();
+
+    // 🔎 Check user exists
+    let user = await User.findOne({ email });
+
+    // 🔥 If NEW Google user → create new account
+    if (!user) {
+      const referralCode = generateReferralCode(name);
+
+      user = await User.create({
+        name,
+        email,
+        password: "google_oauth_dummy_passwordW$^%&R^&Y*U(", // dummy password
+        myReferralCode: referralCode,
+        profileUrl: profileUrl || null,
+        updatedAt: Date.now(),
+      });
+    }
+
+    // 🔥 Generate JWT Token
+    const token = jwtTokenGenerator(user._id);
+
+  
+
+    return sendResponse(res, 200, true, "Google login successful", { token ,...user.toObject()});
+
+  } catch (error) {
+    console.error(error);
+    return sendResponse(res, 500, false, "Error in Google login", null, error.message);
   }
 };

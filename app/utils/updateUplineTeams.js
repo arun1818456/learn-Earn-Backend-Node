@@ -1,17 +1,16 @@
 import User from "../models/userModel.js";
-import Team from "../models/teamModel.js";
 
 // Recursive function to add new user to all uplines
-export const updateUplineTeams = async (parentId) => {
-  const parentUser = await User.findById(parentId);
-  if (!parentUser || !parentUser.referredBy) return;
+export const updateUplineTeams = async (uplineId) => {
+  const uplineUser = await User.findById(uplineId);
+  if (!uplineUser || !uplineUser.referredBy) return;
 
   // Find grandparent
-  const grandParent = await User.findOne({ myReferralCode: parentUser.referredBy });
-  if (!grandParent) return;
+  const grandUpline = await User.findOne({ myReferralCode: uplineUser.referredBy });
+  if (!grandUpline) return;
 
-  await Team.findOneAndUpdate(
-    { userId: grandParent._id },
+  await User.findOneAndUpdate(
+    { _id: grandUpline._id },
     {
       $inc: { totalTeamCount : 1 },
     },
@@ -19,5 +18,5 @@ export const updateUplineTeams = async (parentId) => {
   );
 
   // Recursive step
-  await updateUplineTeams(grandParent._id);
+  await updateUplineTeams(grandUpline._id);
 };

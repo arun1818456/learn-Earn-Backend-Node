@@ -1,6 +1,5 @@
 import Activation from "../models/activationModel.js";
 import User from "../models/userModel.js";
-import Team from "../models/teamModel.js";
 import { distributeTeamPayment } from "../utils/teamPaymetDistribution.js";
 
 
@@ -30,7 +29,7 @@ export const addAccountActivation = async (req, res) => {
     const expiresAt =
       Number(amount) === 1000
         ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year
-        : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 1 week (you mentioned 100 Rs = 1 week)
+        : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 1 week (you mentioned 200 Rs = 1 week)
 
     // 💾 Save activation
     const txn = await Activation.create({
@@ -51,9 +50,12 @@ export const addAccountActivation = async (req, res) => {
       { new: true }
     );
     const userUpline = await User.findOne({ myReferralCode: user.referredBy });
-    await Team.findOneAndUpdate(
-      { userId: userUpline._id },
-      { totalActiveTeamCount: Number(totalActiveTeamCount || 0) + 1 },
+    const totalActiveTeamCount = userUpline.totalActiveTeamCount || 0;
+    await User.findByIdAndUpdate(
+      userUpline._id,
+      {
+        totalActiveTeamCount: totalActiveTeamCount + 1,
+      },
       { new: true }
     );
     await distributeTeamPayment(userId, Number(amount));

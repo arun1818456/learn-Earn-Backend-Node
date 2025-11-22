@@ -2,75 +2,170 @@ import express from "express";
 import bodyParser from "body-parser";
 import crypto from "crypto";
 import User from "../models/userModel.js";
+import { jwtTokenGenerator } from "../utils/generateJWTtoken.js";
+import { updateUplineTeams } from "../utils/updateUplineTeams.js";
+
 
 const app = express();
 app.use(bodyParser.json());
 
-// In-memory store (dummy only, production = Redis/DB)
+// In-memory OTP store (use Redis in production)
 const otps = {};
-const OTP_LENGTH = 6;
+const OTP_LENGTH = 4;
 const OTP_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
+// Generate OTP
 function generateOtp(length = OTP_LENGTH) {
   const max = 10 ** length;
   const num = crypto.randomInt(0, max);
   return String(num).padStart(length, "0");
 }
 
-// Send OTP
 
- const sendOtp = async (req, res) => {
+// 🚀 SEND OTP
+export const sendOtp = async (req, res) => {
   const { phone } = req.body;
 
-  if (!phone) return res.status(400).json({ success: false, message: "Phone required" });
+  if (!phone)
+    return res.status(400).json({ success: false, message: "Phone is required" });
 
   try {
-    // Check if user already exists
-    const user = await User.findOne({ phone });
-    if (user) {
-      return res.status(400).json({ success: false, message: "Phone number already exists" });
-    }
+    // Check if phone already exists
+    const exists = await User.findOne({ phone });
+    if (exists)
+      return res
+        .status(400)
+        .json({ success: false, message: "Phone number already exists" });
 
-    // Generate OTP
+    // Create OTP
     const otp = generateOtp();
     const expiresAt = Date.now() + OTP_TTL_MS;
+
     otps[phone] = { otp, expiresAt, attempts: 0 };
 
-    console.log(`OTP for ${phone} is ${otp}`); // dummy OTP for testing
+    console.log(`OTP for ${phone}: ${otp}`);
 
-    return res.json({ success: true, message: `OTP sent (dummy). ${otp}`, phone, expiresAt });
-  } catch (error) {
-    console.error(error);
+    return res.status(200).json({
+      success: true,
+      message: `OTP sent successfully (${otp})`,
+      phone,
+      expiresAt,
+    });
+
+  } catch (err) {
+    console.error(err);
     return res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
-
-// Verify OTP
-const verifyOtp = (req, res) => {
+//
+// 🚀 VERIFY OTP
+//
+export const verifyOtp = (req, res) => {
   const { phone, otp } = req.body;
-  if (!phone || !otp) return res.status(400).json({ success: false, message: "phone and otp required" });
+
+  if (!phone || !otp)
+    return res.status(400).json({
+      success: false,
+      message: "Phone and OTP required"
+    });
 
   const record = otps[phone];
-  if (!record) return res.status(400).json({ success: false, message: "No OTP requested for this phone" });
+
+  if (!record)
+    return res
+      .status(400)
+      .json({ success: false, message: "No OTP found for this number" });
 
   if (Date.now() > record.expiresAt) {
     delete otps[phone];
     return res.status(400).json({ success: false, message: "OTP expired" });
   }
 
-  record.attempts = (record.attempts || 0) + 1;
+  record.attempts++;
   if (record.attempts > 5) {
     delete otps[phone];
-    return res.status(429).json({ success: false, message: "Too many wrong attempts" });
+    return res.status(429).json({ success: false, message: "Too many attempts" });
   }
 
-  if (record.otp === String(otp)) {
-    delete otps[phone];
-    return res.json({ success: true, message: "Phone verified" });
-  } else {
+  if (record.otp !== otp)
     return res.status(400).json({ success: false, message: "Invalid OTP" });
-  }
-}
 
-export { sendOtp, verifyOtp };
+  delete otps[phone];
+  return res.json({ success: true, message: "OTP verified" });
+};
+
+//
+// 🚀 SUBMIT VERIFICATION + REFERRAL LOGIC
+//
+export const submitVerification = async (req, res) => {
+  const { phone, referredBy, deviceToken } = req.body;
+  const userId = req.user.id; // ← Extracted from auth middleware
+  // Validation
+  if (!userId || !phone || !deviceToken) {
+    return res.status(400).json({
+      success: false,
+      message: "userId, phone, and deviceToken are required",
+    });
+  }
+
+  try {
+    // 🔍 Check if phone already used
+    const phoneExists = await User.findOne({ phone });
+    if (phoneExists && phoneExists._id.toString() !== userId) {
+      return res.status(400).json({ success: false, message: "Phone already in use" });
+    }
+
+    // 🔗 Handle referral
+    let uplineId = null;
+    if (referredBy && referredBy !== "APPUSER") {
+      const refUser = await User.findOne({ myReferralCode: referredBy });
+      if (!refUser) {
+        return res.status(400).json({ success: false, message: "Invalid referral code" });
+      }
+      uplineId = refUser._id;
+    }
+ const token = jwtTokenGenerator(userId);
+    // 📝 Update user details
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      {
+        phone,
+        referredBy: referredBy,
+        deviceToken,
+        updatedAt: Date.now(),
+      },
+      { new: true }
+    )
+      .select("-password")
+      .populate("directReferrals", "name email phone profileUrl currentId");
+
+    // 📌 If referral exists → update upline structure
+    if (uplineId) {
+      await User.findByIdAndUpdate(
+        uplineId,
+        {
+          $addToSet: { directReferrals: updatedUser._id },
+          $inc: { totalTeamCount: 1 },
+        },
+        { new: true }
+      );
+
+      await updateUplineTeams(uplineId);
+    }
+
+    // 📤 Return full user data
+    return res.json({
+      success: true,
+      message: "Verification submitted successfully",
+      user: {
+        ...updatedUser.toObject(),
+        token,
+      }, 
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
