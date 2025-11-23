@@ -4,7 +4,7 @@ import crypto from "crypto";
 import User from "../models/userModel.js";
 import { jwtTokenGenerator } from "../utils/generateJWTtoken.js";
 import { updateUplineTeams } from "../utils/updateUplineTeams.js";
-
+import { sendPushNotification } from "../utils/sendPush.js";
 
 const app = express();
 app.use(bodyParser.json());
@@ -99,9 +99,13 @@ export const verifyOtp = (req, res) => {
 // 🚀 SUBMIT VERIFICATION + REFERRAL LOGIC
 //
 export const submitVerification = async (req, res) => {
+  console.log("Submit Verification Called", req.body);
+  console.log("Authenticated User ID:", req.user.id);
+
   const { phone, referredBy, deviceToken } = req.body;
-  const userId = req.user.id; // ← Extracted from auth middleware
-  // Validation
+  const userId = req.user.id;
+
+  // VALIDATION
   if (!userId || !phone || !deviceToken) {
     return res.status(400).json({
       success: false,
@@ -110,27 +114,34 @@ export const submitVerification = async (req, res) => {
   }
 
   try {
-    // 🔍 Check if phone already used
+    // CHECK IF PHONE ALREADY USED
     const phoneExists = await User.findOne({ phone });
     if (phoneExists && phoneExists._id.toString() !== userId) {
       return res.status(400).json({ success: false, message: "Phone already in use" });
     }
 
-    // 🔗 Handle referral
+    // Handle referral
     let uplineUser = null;
+
     if (referredBy && referredBy !== "APPUSER") {
-       uplineUser = await User.findOne({ myReferralCode: referredBy });
+      uplineUser = await User.findOne({ myReferralCode: referredBy });
+
       if (!uplineUser) {
-        return res.status(400).json({ success: false, message: "Invalid referral code" });
+        return res.status(400).json({
+          success: false,
+          message: "Invalid referral code"
+        });
       }
     }
- const token = jwtTokenGenerator(userId);
-    // 📝 Update user details
+
+    const token = jwtTokenGenerator(userId);
+
+    // UPDATE USER INFO
     const updatedUser = await User.findByIdAndUpdate(
       userId,
       {
         phone,
-        referredBy: referredBy,
+        referredBy,
         deviceToken,
         updatedAt: Date.now(),
       },
@@ -139,8 +150,8 @@ export const submitVerification = async (req, res) => {
       .select("-password")
       .populate("directReferrals", "name email phone profileUrl currentId");
 
-    // 📌 If referral exists → update upline structure
-    if (uplineUser._id) {
+    // UPDATE UPLINE STRUCTURE ONLY IF REFERRAL EXIST
+    if (uplineUser) {
       await User.findByIdAndUpdate(
         uplineUser._id,
         {
@@ -151,34 +162,40 @@ export const submitVerification = async (req, res) => {
       );
 
       await updateUplineTeams(uplineUser._id);
+
+      // SEND PUSH NOTIFICATION TO UPLINE
+      if (uplineUser?.deviceToken) {
+        await sendPushNotification(
+          uplineUser.deviceToken,
+          "New Referral Joined 🎉",
+          `${updatedUser.name} just signed up using your referral code.`,
+          {
+            type: "new_referral",
+            userId: updatedUser._id.toString(),
+          }
+        );
+
+        console.log("📤 Push Notification sent to upline:", uplineUser.name);
+      }
     }
 
-    // 🔔 SEND PUSH NOTIFICATION TO UPLINE
-    if (uplineUser?.deviceToken) {
-      await sendPushNotification(
-        uplineUser.deviceToken,
-        "New Referral Joined 🎉",
-        `${updatedUser.name} just signed up using your referral code.`,
-        {
-          type: "new_referral",
-          userId: updatedUser._id.toString(),
-        }
-      );
-      console.log("📤 Push Notification sent to upline:", uplineUser.name);
-    }
-
-    // 📤 Return full user data
+    // FINAL RESPONSE
     return res.json({
-    success: true,
-    message: "Verification submitted successfully",
-    user: {
-      ...updatedUser.toObject(),
-      token,
-    },
-  });
-} catch (err) {
-  console.error(err);
-  return res.status(500).json({ success: false, message: "Server error" });
-}
+      success: true,
+      message: "Verification submitted successfully",
+      user: {
+        ...updatedUser.toObject(),
+        token,
+      }
+    });
+
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({
+      success: false,
+      message: "Server error"
+    });
+  }
 };
+
 
