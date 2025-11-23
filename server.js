@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 dotenv.config(); // ✅ Load .env FIRST
-
+import { sendPushNotification } from "./app/utils/sendPush.js";
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
@@ -32,10 +32,6 @@ app.use("/api/team", teamRoutes);
 app.use("/api/v1/", transactionRoutes);
 app.use("/api/v1/", accountActivationRoutes);
 
-// ✅ Base route (health check)
-app.get("/", (req, res) => {
-  res.send("✅ Server is up and running...");
-});
 
 // ✅ Start Server
 const PORT = process.env.PORT || 5000;
@@ -50,4 +46,32 @@ process.on("unhandledRejection", (err) => {
 
 process.on("uncaughtException", (err) => {
   console.error("❌ Uncaught Exception:", err);
+});
+
+
+//////// 🚨 TEST PUSH NOTIFICATION ENDPOINT
+
+app.post("/test-push", async (req, res) => {
+  const { token, title, body } = req.body || {};
+  if (!token) {
+    return res.status(400).json({
+      success: false,
+      message: "token is required",
+    });
+  }
+
+  try {
+    await sendPushNotification(token, title, body);
+
+    return res.json({
+      success: true,
+      message: "Push notification sent",
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to send push",
+    });
+  }
 });
