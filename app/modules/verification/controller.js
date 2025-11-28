@@ -1,10 +1,10 @@
 import express from "express";
 import bodyParser from "body-parser";
 import crypto from "crypto";
-import User from "../models/userModel.js";
-import { jwtTokenGenerator } from "../utils/generateJWTtoken.js";
-import { updateUplineTeams } from "../utils/updateUplineTeams.js";
-import { sendPushNotification } from "../utils/sendPush.js";
+import User from "../user/model.js";
+import { jwtTokenGenerator } from "../../utils/generateJWTtoken.js";
+import { updateUplineTeams } from "../../utils/updateUplineTeams.js";
+import { sendPushNotification } from "../../utils/sendPush.js";
 
 const app = express();
 app.use(bodyParser.json());
@@ -156,7 +156,7 @@ export const submitVerification = async (req, res) => {
         uplineUser._id,
         {
           $addToSet: { directReferrals: updatedUser._id },
-          $inc: { totalTeamCount: 1 },
+          $inc: { totalTeamCount: 1 , directReferralCount: 1 },
         },
         { new: true }
       );

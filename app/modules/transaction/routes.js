@@ -1,7 +1,6 @@
 import express from "express";
-import auth from "../middleWare/authWare.js";
-import { saveTransaction, getUserTransactions } from "../controllers/transactionController.js";
-
+import auth from "../../middleWare/authWare.js";
+import { getUserTransactions, saveTransaction } from "./controller.js";
 const router = express.Router();
 
 // Define your transaction routes here

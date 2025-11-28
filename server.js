@@ -6,11 +6,12 @@ import cors from "cors";
 import mongoose from "mongoose";
 
 import dbConnect from "./app/config/dbConnect.js";
-import userRoutes from "./app/routes/userRoutes.js";
-import verificationRoutes from "./app/routes/verificationRoutes.js";
-import teamRoutes from "./app/routes/teamRoutes.js";
-import transactionRoutes from "./app/routes/transactionRoutes.js";
-import accountActivationRoutes from "./app/routes/accountActivationsRoutes.js";
+import userRoutes from "./app/modules/user/routes.js";
+import verificationRoutes from "./app/modules/verification/routes.js";
+import teamRoutes from "./app/modules/team/route.js";
+import transactionRoutes from "./app/modules/transaction/routes.js";
+import accountActivationRoutes from "./app/modules/activation/routes.js";
+import notificationsRoutes from "./app/modules/notifications/route.js";
 // ✅ Prepare mongoose for Mongoose 7+
 mongoose.set("strictQuery", true);
 
@@ -31,7 +32,7 @@ app.use("/api/user", userRoutes);
 app.use("/api/team", teamRoutes);
 app.use("/api/v1/", transactionRoutes);
 app.use("/api/v1/", accountActivationRoutes);
-
+app.use("/api/v1/", notificationsRoutes);
 
 // ✅ Start Server
 const PORT = process.env.PORT || 5000;

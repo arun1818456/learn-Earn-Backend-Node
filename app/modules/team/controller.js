@@ -1,4 +1,4 @@
-import User from "../models/userModel.js";
+import User from "../user/model.js";
 export const getTeamDetails = async (req, res) => {
   try {
     const { id } = req.params;

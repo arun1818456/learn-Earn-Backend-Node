@@ -1,7 +1,7 @@
-import User from "../models/userModel.js";
+import User from "./model.js";
 import bcrypt from "bcryptjs";
-import { jwtTokenGenerator } from "../utils/generateJWTtoken.js";
-import { generateReferralCode } from "../utils/generateReferralCode.js";
+import { jwtTokenGenerator } from "../../utils/generateJWTtoken.js";
+import { generateReferralCode } from "../../utils/generateReferralCode.js";
 
 // Helper for consistent response format
 const sendResponse = (res, status, success, message, data = null, error = null) => {

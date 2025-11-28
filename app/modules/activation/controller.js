@@ -1,6 +1,6 @@
-import Activation from "../models/activationModel.js";
-import User from "../models/userModel.js";
-import { distributeTeamPayment } from "../utils/teamPaymetDistribution.js";
+import Activation from "./model.js";
+import User from "../user/model.js";
+import { distributeTeamPayment } from "../../utils/teamPaymetDistribution.js";
 
 
 export const addAccountActivation = async (req, res) => {

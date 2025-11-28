@@ -1,4 +1,4 @@
-import User from "../models/userModel.js";
+import User from "../modules/user/model.js";
 
 // Recursive function to add new user to all uplines
 export const updateUplineTeams = async (uplineId) => {

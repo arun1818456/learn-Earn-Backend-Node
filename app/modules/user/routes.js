@@ -1,6 +1,6 @@
 import express from 'express';
-import auth from '../middleWare/authWare.js';
-import { RegisterUser, loginUser, logoutUser, updateUser, googleLoginUser } from '../controllers/userController.js';
+import auth from "../../middleWare/authWare.js";
+import { RegisterUser, loginUser, logoutUser, updateUser, googleLoginUser } from './controller.js';
 
 const router = express.Router();
 router.post('/create', RegisterUser);

@@ -1,5 +1,5 @@
-import Transaction from "../models/transactionModel.js";
-import User from "../models/userModel.js";
+import Transaction from "./model.js";
+import User from "../user/model.js";
 
 export const saveTransaction = async (req, res) => {
   try {

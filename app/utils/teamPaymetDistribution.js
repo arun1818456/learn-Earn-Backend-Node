@@ -1,4 +1,4 @@
-import User from "../models/userModel.js";
+import User from "../modules/user/model.js";
 
 export const distributeTeamPayment = async (userId, amount) => {
   try {
