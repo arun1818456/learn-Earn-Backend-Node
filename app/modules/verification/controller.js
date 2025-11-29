@@ -1,7 +1,8 @@
 import express from "express";
 import bodyParser from "body-parser";
 import crypto from "crypto";
-import User from "../user/model.js";
+import userModel from "../user/model.js";
+import notificationModel from "../notifications/model.js";
 import { jwtTokenGenerator } from "../../utils/generateJWTtoken.js";
 import { updateUplineTeams } from "../../utils/updateUplineTeams.js";
 import { sendPushNotification } from "../../utils/sendPush.js";
@@ -31,7 +32,7 @@ export const sendOtp = async (req, res) => {
 
   try {
     // Check if phone already exists
-    const exists = await User.findOne({ phone });
+    const exists = await userModel.findOne({ phone });
     if (exists)
       return res
         .status(400)
@@ -115,7 +116,7 @@ export const submitVerification = async (req, res) => {
 
   try {
     // CHECK IF PHONE ALREADY USED
-    const phoneExists = await User.findOne({ phone });
+    const phoneExists = await userModel.findOne({ phone });
     if (phoneExists && phoneExists._id.toString() !== userId) {
       return res.status(400).json({ success: false, message: "Phone already in use" });
     }
@@ -124,7 +125,7 @@ export const submitVerification = async (req, res) => {
     let uplineUser = null;
 
     if (referredBy && referredBy !== "APPUSER") {
-      uplineUser = await User.findOne({ myReferralCode: referredBy });
+      uplineUser = await userModel.findOne({ myReferralCode: referredBy });
 
       if (!uplineUser) {
         return res.status(400).json({
@@ -137,7 +138,7 @@ export const submitVerification = async (req, res) => {
     const token = jwtTokenGenerator(userId);
 
     // UPDATE USER INFO
-    const updatedUser = await User.findByIdAndUpdate(
+    const updatedUser = await userModel.findByIdAndUpdate(
       userId,
       {
         phone,
@@ -152,11 +153,11 @@ export const submitVerification = async (req, res) => {
 
     // UPDATE UPLINE STRUCTURE ONLY IF REFERRAL EXIST
     if (uplineUser) {
-      await User.findByIdAndUpdate(
+      await userModel.findByIdAndUpdate(
         uplineUser._id,
         {
           $addToSet: { directReferrals: updatedUser._id },
-          $inc: { totalTeamCount: 1 , directReferralCount: 1 },
+          $inc: { totalTeamCount: 1, directReferralCount: 1 },
         },
         { new: true }
       );
@@ -177,6 +178,20 @@ export const submitVerification = async (req, res) => {
 
         console.log("📤 Push Notification sent to upline:", uplineUser.name);
       }
+      // add notification to upline's notifications array
+      notificationModel.create({
+        userId: uplineUser._id,
+        title: "New Referral Joined 🎉",
+        message: `${updatedUser.name} just signed up using your referral code.`,
+        type: "new_referral",
+      });
+      // add notification to new user's notifications collection
+       notificationModel.create({
+        userId: updatedUser._id,
+        title: "Welcome Aboard! 🎉",
+        message: `You have successfully joined using the referral code of ${uplineUser.name}.`,
+        type: "new_referral",
+      });
     }
 
     // FINAL RESPONSE

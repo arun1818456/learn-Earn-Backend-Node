@@ -17,6 +17,8 @@
     "dotenv": "^17.2.2",
     "express": "^5.1.0",
     "firebase-admin": "^13.6.0",
-    "moongose": "^1.0.0"
+    "moment": "^2.30.1",
+    "moongose": "^1.0.0",
+    "node-cron": "^4.2.1"
   }
 }

@@ -1,10 +1,14 @@
 import dotenv from "dotenv";
 dotenv.config(); // ✅ Load .env FIRST
+
+//Crone jobs
+import "./app/crones/planExpire.js";
+import "./app/crones/removeNotification.js";
+
 import { sendPushNotification } from "./app/utils/sendPush.js";
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
-
 import dbConnect from "./app/config/dbConnect.js";
 import userRoutes from "./app/modules/user/routes.js";
 import verificationRoutes from "./app/modules/verification/routes.js";

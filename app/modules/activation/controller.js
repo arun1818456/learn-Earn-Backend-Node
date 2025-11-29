@@ -1,7 +1,8 @@
 import Activation from "./model.js";
 import User from "../user/model.js";
+import notificationModel from "../notifications/model.js";
 import { distributeTeamPayment } from "../../utils/teamPaymetDistribution.js";
-
+import { sendPushNotification } from "../../utils/sendPush.js";
 
 export const addAccountActivation = async (req, res) => {
   console.log("📥 Account activation request received:", req.body);
@@ -49,6 +50,27 @@ export const addAccountActivation = async (req, res) => {
       },
       { new: true }
     );
+    // send Current User Payment SuccessFully And Update id 
+    if (user.deviceToken) {
+      await sendPushNotification(
+        user.deviceToken,
+        "Payment Successful 💰",
+        `Your payment of ₹${amount} has been successfully processed.`,
+        {
+          type: "payment_success",
+          amount: Number(amount),
+        }
+      );
+    }
+    // addNotification user about activation
+    await notificationModel.create({
+      userId: user._id,
+      title: "Account Activated 🎉",
+      message: `Your account has been activated with a payment of ₹${amount}.`,
+      type: "account_activation",
+    });
+
+    // 👥 Update upline's active team count and distribute team payment
     const userUpline = await User.findOne({ myReferralCode: user.referredBy });
     const totalActiveTeamCount = userUpline.totalActiveTeamCount || 0;
     await User.findByIdAndUpdate(
@@ -58,6 +80,7 @@ export const addAccountActivation = async (req, res) => {
       },
       { new: true }
     );
+
     await distributeTeamPayment(userId, Number(amount));
     // ✅ Response
     res.status(200).json({

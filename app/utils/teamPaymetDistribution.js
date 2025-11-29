@@ -1,4 +1,6 @@
 import User from "../modules/user/model.js";
+import notificationModel from "../modules/notifications/model.js";
+import { sendPushNotification } from "./sendPush.js";
 
 export const distributeTeamPayment = async (userId, amount) => {
   try {
@@ -44,6 +46,26 @@ export const distributeTeamPayment = async (userId, amount) => {
       await uplineUser.save({ validateBeforeSave: false }); // ⛔ prevents validation errors for missing fields like 'referredBy'
 
       console.log(`✅ Level ${level + 1}: Gave ₹${commission} to ${uplineUser.name || uplineUser._id}`);
+      // Send notification to upline user
+      if (uplineUser.deviceToken) {
+        await sendPushNotification(
+          uplineUser.deviceToken,
+          "Referral Bonus Received 💰",
+          `You received a referral bonus of ${commission} Points from ${currentUser.name || currentUser._id} at level ${level + 1}.`,
+          {
+            type: "referral_bonus",
+            fromUserId: currentUser._id.toString(),
+            amount: commission.toString(),
+          }
+        );
+      }
+
+      await notificationModel.create({
+        userId: uplineUser._id,
+        title: "Referral Bonus Received 💰",
+        message: `You received a referral bonus of ${commission} Points from ${currentUser.name || currentUser._id} at level ${level + 1}.`,
+        type: "referral_bonus",
+      });
 
       // stop if reached the top-level referrer
       if (uplineUser.myReferralCode === "APPUSER") {

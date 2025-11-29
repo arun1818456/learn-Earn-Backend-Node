@@ -23,13 +23,12 @@ const notificationModel = new mongoose.Schema({
     },
     type: {
         type: String,
-        enum: [0,1,2,3,4,5],
         default: "INFO"
     }
 });
 
 export default mongoose.model("notifications", notificationModel);
-
+// Notification Types:
 //0. "KYCPENDING",
 // 1. "REFERRALBONUS",
 // 2. "SUBSCRIPTIONActive",
@@ -37,3 +36,4 @@ export default mongoose.model("notifications", notificationModel);
 // 4. "daily bonus",
 // 5. transactional alert",
 // 5. "OTHER",
+//6. 
