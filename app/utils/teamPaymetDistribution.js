@@ -4,7 +4,6 @@ import { sendPushNotification } from "./sendPush.js";
 
 export const distributeTeamPayment = async (userId, amount) => {
   try {
-    console.log(`🔁 Starting distribution for user ${userId}, amount ${amount}`);
 
     // Define distribution levels for each plan
     const distributionMap = {

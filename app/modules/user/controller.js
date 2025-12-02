@@ -218,3 +218,17 @@ export const googleLoginUser = async (req, res) => {
     return sendResponse(res, 500, false, "Error in Google login", null, error.message);
   }
 };
+// ✅ GET USER DETAILS
+export const getUserDetails = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const user = await User.findById(userId).select("-password");
+    if (!user) {
+      return sendResponse(res, 404, false, "User not found");
+    }
+    return sendResponse(res, 200, true, "User details fetched successfully", user);
+  } catch (error) {
+    console.error(error);
+    return sendResponse(res, 500, false, "Error fetching user details", null, error.message);
+  }
+};

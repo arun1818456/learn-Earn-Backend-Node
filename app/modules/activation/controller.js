@@ -58,7 +58,7 @@ export const addAccountActivation = async (req, res) => {
         `Your payment of ₹${amount} has been successfully processed.`,
         {
           type: "payment_success",
-          amount: Number(amount),
+          amount: String(amount),
         }
       );
     }
@@ -71,15 +71,19 @@ export const addAccountActivation = async (req, res) => {
     });
 
     // 👥 Update upline's active team count and distribute team payment
-    const userUpline = await User.findOne({ myReferralCode: user.referredBy });
-    const totalActiveTeamCount = userUpline.totalActiveTeamCount || 0;
-    await User.findByIdAndUpdate(
-      userUpline._id,
-      {
-        totalActiveTeamCount: totalActiveTeamCount + 1,
-      },
-      { new: true }
-    );
+   const userUpline = await User.findOne({ myReferralCode: user.referredBy });
+
+if (userUpline) {
+  const totalActiveTeamCount = userUpline.totalActiveTeamCount || 0;
+  await User.findByIdAndUpdate(
+    userUpline._id,
+    {
+      totalActiveTeamCount: totalActiveTeamCount + 1,
+    },
+    { new: true }
+  );
+}
+
 
     await distributeTeamPayment(userId, Number(amount));
     // ✅ Response

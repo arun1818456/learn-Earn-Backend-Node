@@ -190,7 +190,7 @@ export const submitVerification = async (req, res) => {
         userId: updatedUser._id,
         title: "Welcome Aboard! 🎉",
         message: `You have successfully joined using the referral code of ${uplineUser.name}.`,
-        type: "new_referral",
+        type: "new_join",
       });
     }
 
