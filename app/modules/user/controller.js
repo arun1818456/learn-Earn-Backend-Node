@@ -2,7 +2,7 @@ import User from "./model.js";
 import bcrypt from "bcryptjs";
 import { jwtTokenGenerator } from "../../utils/generateJWTtoken.js";
 import { generateReferralCode } from "../../utils/generateReferralCode.js";
-
+import Notification from "../notifications/model.js";
 // Helper for consistent response format
 const sendResponse = (res, status, success, message, data = null, error = null) => {
   return res.status(status).json({ success, message, data, error });
@@ -107,7 +107,10 @@ export const loginUser = async (req, res) => {
       myTeamCount: user.myTeamCount,
     };
 
-    return sendResponse(res, 200, true, "Login successful", userData);
+    return sendResponse(res, 200, true, "Login successful", {
+      ...userData,
+      notificationCount: await Notification.countDocuments({ userId: user._id, read: false }),
+    });
   } catch (error) {
     console.error(error);
     return sendResponse(res, 500, false, "Error logging in user", null, error.message);
@@ -116,6 +119,7 @@ export const loginUser = async (req, res) => {
 
 // ✅ LOGOUT USER
 export const logoutUser = async (req, res) => {
+  console.log("📥 Logout request received");
   try {
     const userId = req.user.id;
     await User.findByIdAndUpdate(userId, { deviceToken: null });
@@ -226,7 +230,10 @@ export const getUserDetails = async (req, res) => {
     if (!user) {
       return sendResponse(res, 404, false, "User not found");
     }
-    return sendResponse(res, 200, true, "User details fetched successfully", user);
+    return sendResponse(res, 200, true, "User details fetched successfully", {
+      ...user.toObject(),
+      notificationCount: await Notification.countDocuments({ userId, read: false }),
+    });
   } catch (error) {
     console.error(error);
     return sendResponse(res, 500, false, "Error fetching user details", null, error.message);

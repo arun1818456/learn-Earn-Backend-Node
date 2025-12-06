@@ -9,7 +9,7 @@ const transactionSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["CREDIT", "DEBIT"], // Add money / Withdraw
+      enum: ["credit", "debit"], // Add money / Withdraw
       required: true,
     },
     amount: {
@@ -18,18 +18,11 @@ const transactionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["PENDING", "SUCCESS", "FAILED"],
-      default: "PENDING",
+      enum: ["pending", "completed", "failed"],
+      default: "pending",
     },
     description: {
       type: String,
-    },
-    paymentMethod: {
-      type: String, // "UPI", "Wallet", "Referral", "Bank", etc.
-    },
-    txnId: {
-      type: String,
-      unique: true,
     },
   },
   { timestamps: true }

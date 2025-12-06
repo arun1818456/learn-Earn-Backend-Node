@@ -5,6 +5,7 @@ export const getNotifications = async (req, res) => {
         const userId = req.user.id;
         const notifications = await Notification.find({ userId }).sort({ createdAt: -1 });
         res.json({ success: true, notifications });
+        await Notification.updateMany({ userId, read: false }, { $set: { read: true } });
     } catch (error) {
         console.error("Error fetching notifications:", error);
         return res.status(500).json({ success: false, message: "Server error" });

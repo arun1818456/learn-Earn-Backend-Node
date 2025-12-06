@@ -157,7 +157,7 @@ export const submitVerification = async (req, res) => {
         uplineUser._id,
         {
           $addToSet: { directReferrals: updatedUser._id },
-          $inc: { totalTeamCount: 1, directReferralCount: 1 },
+          $inc: { myTeamCount: 1, totalTeamCount: 1 },
         },
         { new: true }
       );
@@ -193,6 +193,16 @@ export const submitVerification = async (req, res) => {
         type: "new_join",
       });
     }
+   if(referredBy === "APPUSER"){
+      // add notification to new user's notifications collection
+       notificationModel.create({
+        userId: updatedUser._id,
+        title: "Welcome Aboard! 🎉",
+        message: `You have successfully joined the app.`,
+        type: "new_join",
+      });
+   }
+
 
     // FINAL RESPONSE
     return res.json({

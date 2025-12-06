@@ -1,4 +1,5 @@
 import User from "../modules/user/model.js";
+import Transaction from "../modules/transaction/model.js";
 import notificationModel from "../modules/notifications/model.js";
 import { sendPushNotification } from "./sendPush.js";
 
@@ -43,8 +44,15 @@ export const distributeTeamPayment = async (userId, amount) => {
       // ✅ safely add commission (ensures walletBalance is a number)
       uplineUser.balance = Number(uplineUser.balance || 0) + commission;
       await uplineUser.save({ validateBeforeSave: false }); // ⛔ prevents validation errors for missing fields like 'referredBy'
-
+      await Transaction.create({
+        userId: uplineUser._id,
+        amount: commission,
+        type: "credit",
+        status: "completed",
+        description: `Referral Bonus`,
+      });
       console.log(`✅ Level ${level + 1}: Gave ₹${commission} to ${uplineUser.name || uplineUser._id}`);
+
       // Send notification to upline user
       if (uplineUser.deviceToken) {
         await sendPushNotification(

@@ -5,7 +5,7 @@ import moment from "moment";
 import { sendPushNotification } from "../utils/sendPush.js";
 import activationModel from "../modules/activation/model.js";
 
-cron.schedule("0 9,16 * * *", async () => {
+cron.schedule("0 9,16 * * *", async () => { // At 09:00 AM and 04:00 PM every day for send Alert before plan expiry
   try {
     const start = moment().startOf("day").toDate();
     const end = moment().endOf("day").toDate();
@@ -47,7 +47,7 @@ cron.schedule("0 9,16 * * *", async () => {
 ////////// Check every minute //////////
 
 
-cron.schedule("*/15 * * * *", async () => {  
+cron.schedule("*/2 * * * *", async () => {   // Every 15 minutes check for plan expiry
   try {
     const today = moment().startOf("day").toDate();
 
