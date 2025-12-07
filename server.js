@@ -16,6 +16,8 @@ import teamRoutes from "./app/modules/team/route.js";
 import transactionRoutes from "./app/modules/transaction/routes.js";
 import accountActivationRoutes from "./app/modules/activation/routes.js";
 import notificationsRoutes from "./app/modules/notifications/route.js";
+import { initSocket } from "./app/socket/socketIo.js";
+import http from "http";
 // ✅ Prepare mongoose for Mongoose 7+
 mongoose.set("strictQuery", true);
 
@@ -38,9 +40,14 @@ app.use("/api/v1/", transactionRoutes);
 app.use("/api/v1/", accountActivationRoutes);
 app.use("/api/v1/", notificationsRoutes);
 
+// ✅ Initialize Socket.io
+const server = http.createServer(app);
+initSocket(server);
+
+
 // ✅ Start Server
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`🚀 Server is running on http://localhost:${PORT}`);
 });
 

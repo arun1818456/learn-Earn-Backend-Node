@@ -2,6 +2,7 @@ import User from "../modules/user/model.js";
 import Transaction from "../modules/transaction/model.js";
 import notificationModel from "../modules/notifications/model.js";
 import { sendPushNotification } from "./sendPush.js";
+import { userDataUpdate } from "../socket/socketIo.js";
 
 export const distributeTeamPayment = async (userId, amount) => {
   try {
@@ -52,6 +53,9 @@ export const distributeTeamPayment = async (userId, amount) => {
         description: `Referral Bonus`,
       });
       console.log(`✅ Level ${level + 1}: Gave ₹${commission} to ${uplineUser.name || uplineUser._id}`);
+      
+      // Emit wallet update via socket
+      await userDataUpdate(String(uplineUser._id));
 
       // Send notification to upline user
       if (uplineUser.deviceToken) {
