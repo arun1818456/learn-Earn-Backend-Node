@@ -2,23 +2,35 @@ import jwt from "jsonwebtoken";
 
 export default function auth(req, res, next) {
   try {
-    // Token expected in Authorization header: "Bearer <token>"
-    const authHeader = req.header("Authorization");
-    if (!authHeader) {
-      return res.status(401).json({ success: false, message: "No token provided" });
+    // Expect: Authorization: Bearer <token>
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Please authenticate",
+      });
     }
 
-    const token = authHeader.split(" ")[1]; // Bearer <token>
-    if (!token) {
-      return res.status(401).json({ success: false, message: "Token missing" });
-    }
+    const token = authHeader.split(" ")[1];
 
-    // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded.user; // req.user.id will contain user ID
+
+    req.user = decoded.user || decoded; // safe for different payload styles
     next();
   } catch (err) {
-    console.error(err);
-    res.status(401).json({ success: false, message: "Invalid token", error: err.message });
+    // 🔥 HANDLE TOKEN EXPIRY CLEANLY
+    if (err.name === "TokenExpiredError") {
+      return res.status(401).json({
+        success: false,
+        message: "Please authenticate",
+        tokenExpired: true,
+      });
+    }
+
+    return res.status(401).json({
+      success: false,
+      message: "Invalid token",
+    });
   }
 }

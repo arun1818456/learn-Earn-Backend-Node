@@ -6,6 +6,7 @@ import notificationModel from "../notifications/model.js";
 import { jwtTokenGenerator } from "../../utils/generateJWTtoken.js";
 import { updateUplineTeams } from "../../utils/updateUplineTeams.js";
 import { sendPushNotification } from "../../utils/sendPush.js";
+import { notificationAlert } from "../../socket/socketIo.js";
 
 const app = express();
 app.use(bodyParser.json());
@@ -175,9 +176,11 @@ export const submitVerification = async (req, res) => {
             userId: updatedUser._id.toString(),
           }
         );
-
         console.log("📤 Push Notification sent to upline:", uplineUser.name);
       }
+      // Emit notification alert via socket
+      await notificationAlert(String(uplineUser._id));
+
       // add notification to upline's notifications array
       notificationModel.create({
         userId: uplineUser._id,
@@ -185,25 +188,24 @@ export const submitVerification = async (req, res) => {
         message: `${updatedUser.name} just signed up using your referral code.`,
         type: "new_referral",
       });
+
       // add notification to new user's notifications collection
-       notificationModel.create({
+      notificationModel.create({
         userId: updatedUser._id,
         title: "Welcome Aboard! 🎉",
         message: `You have successfully joined using the referral code of ${uplineUser.name}.`,
         type: "new_join",
       });
     }
-   if(referredBy === "APPUSER"){
+    if (referredBy === "APPUSER") {
       // add notification to new user's notifications collection
-       notificationModel.create({
+      notificationModel.create({
         userId: updatedUser._id,
         title: "Welcome Aboard! 🎉",
         message: `You have successfully joined the app.`,
         type: "new_join",
       });
-   }
-
-
+    }
     // FINAL RESPONSE
     return res.json({
       success: true,
