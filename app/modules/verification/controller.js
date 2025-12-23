@@ -178,8 +178,7 @@ export const submitVerification = async (req, res) => {
         );
         console.log("📤 Push Notification sent to upline:", uplineUser.name);
       }
-      // Emit notification alert via socket
-      await notificationAlert(String(uplineUser._id));
+
 
       // add notification to upline's notifications array
       notificationModel.create({
@@ -206,6 +205,9 @@ export const submitVerification = async (req, res) => {
         type: "new_join",
       });
     }
+    console.log("Upline user found for referral:", uplineUser.name);
+    // Emit notification alert via socket
+    await notificationAlert(String(uplineUser._id));
     // FINAL RESPONSE
     return res.json({
       success: true,

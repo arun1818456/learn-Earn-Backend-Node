@@ -15,10 +15,16 @@ export const initSocket = (server) => {
     console.log("🟢 Socket Connected:", socket.id);
 
     // frontend should emit: {"userId": "69342d0d843f50d8c1841e8e"}
-    socket.on("socketIdUpdate", (userId) => {
-      onlineUsers.set(userId, socket.id);
-      console.log("Registered user:", userId);
+    socket.on("socketIdUpdate", ({ userId }) => {
+      const uid = userId.toString();
+      onlineUsers.set(uid, socket.id);
+
+      console.log("✅ User registered on socket:", {
+        userId: uid,
+        socketId: socket.id,
+      });
     });
+
 
     socket.on("disconnect", () => {
       console.log("🔴 Socket Disconnected:", socket.id);
@@ -57,19 +63,35 @@ export const userDataUpdate = async (userId) => {
 };
 
 export const notificationAlert = async (userId) => {
+  console.log("🔔 Notification alert for user:", userId);
+
   try {
     const user = await User.findById(userId).select("-password");
-    if (!user) return;
+    if (!user) {
+      console.log("❌ User not found");
+      return;
+    }
 
-    const socketId = onlineUsers.get(userId);
-    if (!socketId) return; // user offline
-    const notificationCount = await Notification.countDocuments({ userId, read: false });
-    if (!notificationCount) return;
-    io.to(socketId).emit("notifications_alert", {
-      notificationCount: notificationCount,
+    const socketId = onlineUsers.get(userId.toString());
+    console.log("🧩 Socket ID:", socketId);
+
+    if (!socketId) {
+      console.log("❌ User is offline or socketId missing");
+      return;
+    }
+
+    const notificationCount = await Notification.countDocuments({
+      userId,
+      read: false,
     });
 
-    console.log("📤 Notifications alert sent for user:", userId);
+    console.log("📊 Notification Count:", notificationCount);
+
+    io.to(socketId).emit("notifications_alert", {
+      notificationCount,
+    });
+
+    console.log("📤 Notifications alert sent");
   } catch (err) {
     console.log("❌ Socket Emit Error:", err);
   }

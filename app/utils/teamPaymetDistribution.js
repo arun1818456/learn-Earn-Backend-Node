@@ -2,7 +2,7 @@ import User from "../modules/user/model.js";
 import Transaction from "../modules/transaction/model.js";
 import notificationModel from "../modules/notifications/model.js";
 import { sendPushNotification } from "./sendPush.js";
-import { userDataUpdate } from "../socket/socketIo.js";
+import { userDataUpdate ,notificationAlert } from "../socket/socketIo.js";
 
 export const distributeTeamPayment = async (userId, amount) => {
   try {
@@ -56,7 +56,7 @@ export const distributeTeamPayment = async (userId, amount) => {
       
       // Emit wallet update via socket
       await userDataUpdate(String(uplineUser._id));
-
+      await notificationAlert(String(uplineUser._id));
       // Send notification to upline user
       if (uplineUser.deviceToken) {
         await sendPushNotification(
