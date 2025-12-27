@@ -102,7 +102,6 @@ export const verifyOtp = (req, res) => {
 //
 export const submitVerification = async (req, res) => {
   console.log("Submit Verification Called", req.body);
-  console.log("Authenticated User ID:", req.user.id);
 
   const { phone, referredBy, deviceToken } = req.body;
   const userId = req.user.id;
@@ -187,7 +186,8 @@ export const submitVerification = async (req, res) => {
         message: `${updatedUser.name} just signed up using your referral code.`,
         type: "new_referral",
       });
-
+      // Emit notification alert via socket
+      await notificationAlert(String(uplineUser._id));
       // add notification to new user's notifications collection
       notificationModel.create({
         userId: updatedUser._id,
@@ -195,6 +195,7 @@ export const submitVerification = async (req, res) => {
         message: `You have successfully joined using the referral code of ${uplineUser.name}.`,
         type: "new_join",
       });
+
     }
     if (referredBy === "APPUSER") {
       // add notification to new user's notifications collection
@@ -205,9 +206,7 @@ export const submitVerification = async (req, res) => {
         type: "new_join",
       });
     }
-    console.log("Upline user found for referral:", uplineUser.name);
-    // Emit notification alert via socket
-    await notificationAlert(String(uplineUser._id));
+
     // FINAL RESPONSE
     return res.json({
       success: true,
@@ -215,6 +214,7 @@ export const submitVerification = async (req, res) => {
       user: {
         ...updatedUser.toObject(),
         token,
+        notificationCount: 1,
       }
     });
 

@@ -54,9 +54,7 @@ export const distributeTeamPayment = async (userId, amount) => {
       });
       console.log(`✅ Level ${level + 1}: Gave ₹${commission} to ${uplineUser.name || uplineUser._id}`);
       
-      // Emit wallet update via socket
-      await userDataUpdate(String(uplineUser._id));
-      await notificationAlert(String(uplineUser._id));
+      
       // Send notification to upline user
       if (uplineUser.deviceToken) {
         await sendPushNotification(
@@ -77,7 +75,10 @@ export const distributeTeamPayment = async (userId, amount) => {
         message: `You received a referral bonus of ${commission} Points from ${currentUser.name || currentUser._id} at level ${level + 1}.`,
         type: "referral_bonus",
       });
-
+      
+      // Emit wallet update via socket
+      await userDataUpdate(String(uplineUser._id));
+      await notificationAlert(String(uplineUser._id));
       // stop if reached the top-level referrer
       if (uplineUser.myReferralCode === "APPUSER") {
         console.log(`🚫 Reached APPUSER at level ${level + 1}, stopping.`);
