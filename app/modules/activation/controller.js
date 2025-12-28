@@ -4,6 +4,8 @@ import notificationModel from "../notifications/model.js";
 import { distributeTeamPayment } from "../../utils/teamPaymetDistribution.js";
 import { sendPushNotification } from "../../utils/sendPush.js";
 import { notificationAlert } from "../../socket/socketIo.js";
+import Transaction from "../transaction/model.js";
+
 
 export const addAccountActivation = async (req, res) => {
   console.log("📥 Account activation request received:", req.body);
@@ -168,8 +170,15 @@ export const otherUserActivationByWallet = async (req, res) => {
     const adminId = req.user.id;
     console.log("Admin ID performing activation:", adminId);
     const adminUser = await User.findById(adminId);
-
     const { userId, amount } = req.body;
+
+    if (adminUser.balance < amount) {
+      return res.status(400).json({
+        success: false,
+        message: "Insufficient wallet balance in your account",
+      });
+    }
+
     if (!userId) {
       return res.status(400).json({
         success: false,
@@ -183,17 +192,24 @@ export const otherUserActivationByWallet = async (req, res) => {
         message: "User not found with the provided referral code",
       });
     }
-   // 📅 Determine plan duration
+    if (user.planValidity && user.planValidity > new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: "User is already activated",
+      });
+    }
+    // 📅 Determine plan duration
     const expiresAt =
       Number(amount) === 1000
         ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year
         : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 1 week (you mentioned 200 Rs = 1 week)
 
+    const dummyTxnId = `AdminActivated-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     // 💾 Save activation
     const txn = await Activation.create({
       userId,
       amount,
-      transactionId: "UserActivatedByWallet",
+      transactionId: `UserActivatedByWallet ${dummyTxnId}`,
       activatedAt: new Date(),
       expiresAt,
     });
@@ -208,16 +224,20 @@ export const otherUserActivationByWallet = async (req, res) => {
       { new: true }
     );
     // Deduct amount from admin wallet
-     if (adminUser) {
-      User.findByIdAndUpdate(
-        adminId,
-        {
-          $inc: { walletBalance: -Number(req.body.amount) },
-        },
-        { new: true }
-      );
-    }
-
+    await Transaction.create({
+      userId: adminId,
+      amount: amount,
+      type: "debit",
+      status: "completed",
+      description: `Activation of user ${userId} by your wallet`,
+    });
+    await User.findByIdAndUpdate(
+      adminId,
+      {
+        $inc: { balance: -amount },
+      },
+      { new: true }
+    );
 
     // send Current User Payment SuccessFully And Update id 
     if (user.deviceToken) {
