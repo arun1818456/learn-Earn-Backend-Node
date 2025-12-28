@@ -47,7 +47,7 @@ cron.schedule("0 9,16 * * *", async () => { // At 09:00 AM and 04:00 PM every da
 ////////// Check every minute //////////
 
 
-cron.schedule("*/1 * * * *", async () => {   // Every 15 minutes check for plan expiry
+cron.schedule("*/15 * * * *", async () => {   // Every 15 minutes check for plan expiry
   try {
     const today = moment().startOf("day").toDate();
 
