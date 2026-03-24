@@ -72,6 +72,14 @@ const userSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    adCoins: {
+        type: Number,
+        default: 0
+    },
+    totalEarnings: {
+        type: Number,
+        default: 0
+    }
 });
 
 const User = mongoose.model('User', userSchema);

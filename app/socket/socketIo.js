@@ -51,6 +51,8 @@ export const userDataUpdate = async (userId) => {
     io.to(socketId).emit("user_update_socket", {
       userId: user._id.toString(),
       balance: user.balance,
+      totalEarnings: user.totalEarnings,
+      adCoins: user.adCoins,
       name: user.name,
       email: user.email,
       updatedAt: new Date(),

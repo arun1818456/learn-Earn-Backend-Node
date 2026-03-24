@@ -44,6 +44,7 @@ export const distributeTeamPayment = async (userId, amount) => {
 
       // ✅ safely add commission (ensures walletBalance is a number)
       uplineUser.balance = Number(uplineUser.balance || 0) + commission;
+      uplineUser.totalEarnings = Number(uplineUser.totalEarnings || 0) + commission;
       await uplineUser.save({ validateBeforeSave: false }); // ⛔ prevents validation errors for missing fields like 'referredBy'
       await Transaction.create({
         userId: uplineUser._id,

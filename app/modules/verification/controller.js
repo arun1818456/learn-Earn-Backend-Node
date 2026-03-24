@@ -145,6 +145,7 @@ export const submitVerification = async (req, res) => {
         referredBy,
         deviceToken,
         updatedAt: Date.now(),
+        adCoins: 50,  // Initial adCoins on verification
       },
       { new: true }
     )
